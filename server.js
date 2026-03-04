@@ -31,7 +31,7 @@ if (process.env.NODE_ENV === "production") {
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "https://www.ninalubricantes.site",
+    origin: process.env.FRONTEND_URL || "https://www.milolubricantes.site",
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -174,7 +174,7 @@ app.use("/api/tarjetas", require("./src/routes/tarjetasRoutes")) // Added new ro
 app.get("/api/health", (req, res) => {
   const healthCheck = {
     status: "OK",
-    message: "Nina Lubricantes API funcionando correctamente",
+    message: "Milo Lubricantes API funcionando correctamente",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     environment: process.env.NODE_ENV || "development",
@@ -257,7 +257,7 @@ const startServer = async () => {
   await initializeServer()
 
   server = app.listen(PORT, () => {
-    logger.info("Servidor Nina Lubricantes iniciado", {
+    logger.info("Servidor Milo Lubricantes iniciado", {
       port: PORT,
       environment: process.env.NODE_ENV,
       apiUrl: process.env.FRONTEND_URL,
