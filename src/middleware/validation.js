@@ -294,8 +294,8 @@ const validateTipoServicio = [
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage("El nombre debe tener entre 2 y 100 caracteres")
-    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.]+$/)
-    .withMessage("El nombre contiene caracteres inválidos"),
+    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.\/(),&+]+$/)
+    .withMessage("El nombre contiene caracteres no permitidos (solo letras, números, espacios, guiones, puntos, barras, paréntesis, comas, & y +)"),
   body("descripcion")
     .optional()
     .isLength({ max: 500 })
@@ -308,6 +308,7 @@ const validateTipoServicio = [
         message: error.msg,
         value: error.value,
       }))
+      console.warn("[validación] Tipo de servicio rechazado:", formattedErrors.map((e) => e.message).join("; "))
       return ResponseHelper.validationError(res, formattedErrors)
     }
     next()
