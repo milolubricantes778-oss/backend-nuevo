@@ -472,12 +472,14 @@ const obtenerTarjetasPaginadas = async (req, res) => {
     const [tarjetas] = await db.pool.execute(query, queryParams)
     const [countResult] = await db.pool.execute(countQuery, search ? [`%${search}%`, `%${search}%`] : [])
 
-    const tarjetasConCuotas = []
-    for (const tarjeta of tarjetas) {
-      let cuotasQuery = `SELECT id, numero_cuotas, tasa_interes, activo, sucursal_id
+    let tarjetasConCuotas = []
+    if (tarjetas.length > 0) {
+      const tarjetaIds = tarjetas.map((t) => t.id)
+      const placeholders = tarjetaIds.map(() => "?").join(",")
+      let cuotasQuery = `SELECT id, tarjeta_id, numero_cuotas, tasa_interes, activo, sucursal_id
          FROM tarjeta_cuotas
-         WHERE tarjeta_id = ?`
-      const cuotasParams = [tarjeta.id]
+         WHERE tarjeta_id IN (${placeholders})`
+      const cuotasParams = [...tarjetaIds]
 
       if (sucursal_id) {
         cuotasQuery += ` AND sucursal_id = ?`
@@ -486,8 +488,20 @@ const obtenerTarjetasPaginadas = async (req, res) => {
 
       cuotasQuery += ` ORDER BY numero_cuotas ASC`
 
-      const [cuotas] = await db.pool.execute(cuotasQuery, cuotasParams)
-      tarjetasConCuotas.push({ ...tarjeta, cuotas })
+      const [todasCuotas] = await db.pool.execute(cuotasQuery, cuotasParams)
+      const cuotasPorTarjeta = new Map()
+      for (const cuota of todasCuotas) {
+        const { tarjeta_id, ...cuotaSinTarjetaId } = cuota
+        if (!cuotasPorTarjeta.has(tarjeta_id)) {
+          cuotasPorTarjeta.set(tarjeta_id, [])
+        }
+        cuotasPorTarjeta.get(tarjeta_id).push(cuotaSinTarjetaId)
+      }
+
+      tarjetasConCuotas = tarjetas.map((tarjeta) => ({
+        ...tarjeta,
+        cuotas: cuotasPorTarjeta.get(tarjeta.id) || [],
+      }))
     }
 
     const total = countResult[0].total

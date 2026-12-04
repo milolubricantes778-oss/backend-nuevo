@@ -245,7 +245,6 @@ const clientesController = {
         ])
         if (existingCliente.length > 0) {
           await connection.rollback()
-          connection.release()
           return ResponseHelper.error(res, "Ya existe un cliente con ese DNI", 400, "DUPLICATE_DNI")
         }
       }
@@ -256,7 +255,6 @@ const clientesController = {
         ])
         if (sucursales.length === 0) {
           await connection.rollback()
-          connection.release()
           return ResponseHelper.error(res, "Sucursal no encontrada o inactiva", 400, "SUCURSAL_NOT_FOUND")
         }
       }
@@ -342,7 +340,6 @@ const clientesController = {
       const [existingCliente] = await connection.execute("SELECT id FROM clientes WHERE id = ? AND activo = true", [id])
       if (existingCliente.length === 0) {
         await connection.rollback()
-        connection.release()
         return ResponseHelper.notFound(res, "Cliente no encontrado", "CLIENT_NOT_FOUND")
       }
 
@@ -353,7 +350,6 @@ const clientesController = {
         )
         if (duplicateCliente.length > 0) {
           await connection.rollback()
-          connection.release()
           return ResponseHelper.error(res, "Ya existe otro cliente con ese DNI", 400, "DUPLICATE_DNI")
         }
       }
@@ -364,7 +360,6 @@ const clientesController = {
         ])
         if (sucursales.length === 0) {
           await connection.rollback()
-          connection.release()
           return ResponseHelper.error(res, "Sucursal no encontrada o inactiva", 400, "SUCURSAL_NOT_FOUND")
         }
       }
@@ -403,7 +398,6 @@ const clientesController = {
         // Verificar que no tenga saldo pendiente antes de desactivar
         if (Number.parseFloat(cuentaExistente[0].saldo) > 0) {
           await connection.rollback()
-          connection.release()
           return ResponseHelper.error(
             res,
             "No se puede desactivar la cuenta corriente porque tiene saldo pendiente",

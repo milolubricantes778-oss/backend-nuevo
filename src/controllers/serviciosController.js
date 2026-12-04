@@ -268,18 +268,20 @@ const serviciosController = {
       const esPagoDividido = pago_dividido === true || pago_dividido === "true" || pago_dividido === 1
 
       if (!cliente_id) {
+        await connection.rollback()
         return res.status(400).json({ error: "Cliente ID es requerido" })
       }
       if (!vehiculo_id) {
+        await connection.rollback()
         return res.status(400).json({ error: "Vehículo ID es requerido" })
       }
       if (!sucursal_id) {
+        await connection.rollback()
         return res.status(400).json({ error: "Sucursal ID es requerido" })
       }
 
       if (!tipo_pago || tipo_pago.trim() === "") {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({ error: "Tipo de pago es requerido y no puede estar vacío" })
       }
 
@@ -288,7 +290,6 @@ const serviciosController = {
       const tiposPagoValidos = ["EFECTIVO", "TARJETA_CREDITO", "TRANSFERENCIA", "CUENTA_CORRIENTE", "PAGO_MULTIPLE"]
       if (!tiposPagoValidos.includes(tipo_pago_upper)) {
         await connection.rollback()
-        connection.release()
         return res
           .status(400)
           .json({ error: `Tipo de pago inválido. Valores permitidos: ${tiposPagoValidos.join(", ")}` })
@@ -305,7 +306,6 @@ const serviciosController = {
 
       if (sesionCaja.length === 0) {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({
           error: "No hay una caja abierta en esta sucursal. Debe abrir la caja antes de realizar servicios.",
         })
@@ -346,7 +346,6 @@ const serviciosController = {
 
       if (descuentoNum > 0 && valor_interes_sistema && Number.parseFloat(valor_interes_sistema) > 0) {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({
           error:
             "No se puede aplicar descuento e interés del sistema simultáneamente. Por favor, selecciona solo uno de ellos.",
@@ -918,13 +917,11 @@ const serviciosController = {
 
       if (!servicio.length) {
         await connection.rollback()
-        connection.release()
         return res.status(404).json({ error: "Servicio no encontrado" })
       }
 
       if (servicio[0].estado === "CANCELADA") {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({ error: "El servicio ya está cancelado" })
       }
 
@@ -936,7 +933,6 @@ const serviciosController = {
 
       if (!sesionCajaServicio.length) {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({
           error: "No se puede cancelar: la sesión de caja de este servicio no existe",
         })
@@ -944,7 +940,6 @@ const serviciosController = {
 
       if (sesionCajaServicio[0].estado !== "ABIERTA") {
         await connection.rollback()
-        connection.release()
         return res.status(400).json({
           error:
             "No se puede cancelar servicios de sesiones de caja cerradas. Solo se pueden cancelar servicios de la sesión actual.",

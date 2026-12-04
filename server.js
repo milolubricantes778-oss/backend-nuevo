@@ -29,34 +29,14 @@ if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1) // Solo confiar en el primer proxy (Railway)
 }
 
-app.use(
-  cors({
-    origin: process.env.FRONTEND_URL || "https://www.milolubricantes.site",
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  }),
-)
+const { corsMiddleware } = require("./src/config/cors")
 
-// Body parsing con límites de seguridad
+app.use(corsMiddleware)
+
+// Body parsing con límites de seguridad (JSON inválido se maneja en globalErrorHandler)
 app.use(
   express.json({
     limit: "10mb",
-    verify: (req, res, buf) => {
-      try {
-        JSON.parse(buf)
-      } catch (e) {
-        res.status(400).json({
-          success: false,
-          error: {
-            message: "JSON inválido en el cuerpo de la petición",
-            code: "INVALID_JSON",
-            timestamp: new Date().toISOString(),
-          },
-        })
-        throw new Error("Invalid JSON")
-      }
-    },
   }),
 )
 

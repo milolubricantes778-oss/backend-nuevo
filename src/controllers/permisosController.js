@@ -116,7 +116,7 @@ const actualizarPermisosUsuario = async (req, res) => {
     }
 
     // Validar que no se intenta asignar permisos a sí mismo
-    if (adminId === usuarioId) {
+    if (Number(adminId) === Number(usuarioId)) {
       await connection.rollback()
       return res.status(400).json({
         success: false,

@@ -2,7 +2,7 @@ const cors = require("cors")
 
 const corsOptions = {
   origin: (origin, callback) => {
-    const frontendUrl = process.env.FRONTEND_URL
+    const frontendUrl = process.env.FRONTEND_URL || "https://www.milolubricantes.site"
 
     const allowedOrigins = []
 

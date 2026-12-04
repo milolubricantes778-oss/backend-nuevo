@@ -347,7 +347,7 @@ const validateSucursal = [
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage("El nombre debe tener entre 2 y 100 caracteres")
-    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.]+$/)
+    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.\/(),&+]+$/)
     .withMessage("El nombre contiene caracteres inválidos"),
   body("ubicacion").optional().isLength({ max: 255 }).withMessage("La ubicación no puede tener más de 255 caracteres"),
   handleValidationErrors,
@@ -358,7 +358,7 @@ const validateSucursalUpdate = [
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage("El nombre debe tener entre 2 y 100 caracteres")
-    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.]+$/)
+    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.\/(),&+]+$/)
     .withMessage("El nombre contiene caracteres inválidos"),
   body("ubicacion").optional().isLength({ max: 255 }).withMessage("La ubicación no puede tener más de 255 caracteres"),
   body("activo").isBoolean().withMessage("El estado activo debe ser verdadero o falso"),
@@ -370,7 +370,7 @@ const validateCategoria = [
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage("El nombre debe tener entre 2 y 100 caracteres")
-    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.]+$/)
+    .matches(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\-.\/(),&+]+$/)
     .withMessage("El nombre contiene caracteres inválidos"),
   body("descripcion")
     .optional()

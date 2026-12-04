@@ -46,14 +46,21 @@ const authenticateToken = async (req, res, next) => {
 
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex")
 
-    const userQuery = `
-      SELECT id, nombre, email, rol, activo, ultimo_login 
-      FROM usuarios 
-      WHERE id = ? AND activo = 1
+    // Verificar usuario activo y sesión válida en una sola consulta (evita 2 round-trips por request)
+    const authQuery = `
+      SELECT u.id, u.nombre, u.email, u.rol, u.activo, u.ultimo_login, s.id AS session_id
+      FROM usuarios u
+      LEFT JOIN sesiones s
+        ON s.usuario_id = u.id
+        AND s.token_hash = ?
+        AND s.activo = 1
+        AND s.expires_at > NOW()
+      WHERE u.id = ? AND u.activo = 1
+      LIMIT 1
     `
-    const users = await db.query(userQuery, [decoded.id])
+    const rows = await db.query(authQuery, [tokenHash, decoded.id])
 
-    if (!users.length) {
+    if (!rows.length) {
       return res.status(401).json({
         success: false,
         error: "UNAUTHORIZED",
@@ -62,9 +69,7 @@ const authenticateToken = async (req, res, next) => {
       })
     }
 
-    const sessionValid = await verifySession(tokenHash, decoded.id)
-
-    if (!sessionValid) {
+    if (!rows[0].session_id) {
       return res.status(401).json({
         success: false,
         error: "UNAUTHORIZED",
@@ -74,20 +79,23 @@ const authenticateToken = async (req, res, next) => {
     }
 
     req.user = {
-      id: users[0].id,
-      nombre: users[0].nombre,
-      email: users[0].email,
-      rol: users[0].rol,
-      ultimo_login: users[0].ultimo_login,
+      id: rows[0].id,
+      nombre: rows[0].nombre,
+      email: rows[0].email,
+      rol: rows[0].rol,
+      ultimo_login: rows[0].ultimo_login,
     }
 
-    await logAccess(
-      req.user.id,
-      req.method,
-      req.originalUrl,
-      req.ip || req.connection.remoteAddress,
-      req.get("User-Agent"),
-    )
+    // Registrar auditoría solo para operaciones de escritura y de forma no bloqueante
+    if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+      logAccess(
+        req.user.id,
+        req.method,
+        req.originalUrl,
+        req.ip || req.connection.remoteAddress,
+        req.get("User-Agent"),
+      ).catch(() => {})
+    }
 
     next()
   } catch (error) {
