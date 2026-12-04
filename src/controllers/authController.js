@@ -8,6 +8,7 @@ const generateToken = async (user, req) => {
   const token = jwt.sign(
     {
       id: user.id,
+      username: user.username,
       email: user.email,
       role: user.rol,
     },
@@ -33,12 +34,13 @@ const generateToken = async (user, req) => {
 }
 
 const login = ResponseHelper.asyncHandler(async (req, res) => {
-  const { email, password } = req.body
+  const { username, usuario, email, password } = req.body
+  const identifier = (username || usuario || email || "").toString().trim()
 
   // Validar campos requeridos
-  if (!email || !password) {
+  if (!identifier || !password) {
     return ResponseHelper.validationError(res, [
-      { field: "email", message: "Email es requerido" },
+      { field: "username", message: "Usuario es requerido" },
       { field: "password", message: "Contraseña es requerida" },
     ])
   }
@@ -47,6 +49,7 @@ const login = ResponseHelper.asyncHandler(async (req, res) => {
     `
     SELECT 
       u.id, 
+      u.username,
       u.nombre, 
       u.email, 
       u.password,
@@ -62,10 +65,10 @@ const login = ResponseHelper.asyncHandler(async (req, res) => {
     FROM usuarios u
     LEFT JOIN usuario_sucursales us ON u.id = us.usuario_id
     LEFT JOIN sucursales s ON us.sucursal_id = s.id AND s.activo = 1
-    WHERE u.email = ?
+    WHERE LOWER(u.username) = LOWER(?) OR LOWER(u.email) = LOWER(?)
     GROUP BY u.id
   `,
-    [email],
+    [identifier, identifier],
   )
 
   if (userExists.length === 0) {
@@ -143,6 +146,7 @@ const getCurrentUser = ResponseHelper.asyncHandler(async (req, res) => {
     `
     SELECT 
       u.id, 
+      u.username,
       u.nombre, 
       u.email, 
       u.rol as role, 
@@ -307,6 +311,7 @@ const getProfile = ResponseHelper.asyncHandler(async (req, res) => {
     `
     SELECT 
       u.id, 
+      u.username,
       u.nombre, 
       u.email, 
       u.rol as role, 

@@ -20,6 +20,7 @@ try {
 const { notFoundHandler, globalErrorHandler, requestLogger, securityHeaders } = require("./src/middleware/errorHandler")
 const db = require("./src/config/database")
 const { startCleanupInterval, stopCleanupInterval } = require("./src/middleware/auth")
+const { ensureUsernameAndDefaultAdmin } = require("./src/config/initAdmin")
 
 const app = express()
 const PORT = process.env.PORT || 4485
@@ -180,6 +181,9 @@ const initializeServer = async () => {
       logger.error("No se pudo conectar a la base de datos después de varios intentos. Revisa DATABASE_URL y que el servicio MySQL esté activo.")
       process.exit(1)
     }
+
+    // Asegurar columna username y usuario admin por defecto (admin / admin)
+    await ensureUsernameAndDefaultAdmin()
 
     startCleanupInterval()
 

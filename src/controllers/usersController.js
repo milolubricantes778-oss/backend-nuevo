@@ -23,10 +23,10 @@ const getUsers = async (req, res) => {
     let whereClause = "WHERE 1=1"
     const params = []
 
-    // Filtro por búsqueda (nombre o email)
+    // Filtro por búsqueda (nombre, username o email)
     if (search) {
-      whereClause += " AND (u.nombre LIKE ? OR u.email LIKE ?)"
-      params.push(`%${search}%`, `%${search}%`)
+      whereClause += " AND (u.nombre LIKE ? OR u.username LIKE ? OR u.email LIKE ?)"
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`)
     }
 
     // Filtro por rol
@@ -38,6 +38,7 @@ const getUsers = async (req, res) => {
     const usersSql = `
       SELECT 
         u.id, 
+        u.username,
         u.nombre, 
         u.email, 
         u.rol, 
@@ -124,14 +125,17 @@ const createUser = async (req, res) => {
   try {
     await connection.beginTransaction()
 
-    const { nombre, email, password, rol, sucursales } = req.body
+    const { nombre, username, email, password, rol, sucursales } = req.body
+    const normalizedUsername = (username || (email ? email.split("@")[0] : "")).toString().trim().toLowerCase()
+    const normalizedEmail = email && email.toString().trim() !== "" ? email.toString().trim().toLowerCase() : null
+    const normalizedRol = typeof rol === "string" ? rol.toLowerCase() : rol
 
     // Validar campos requeridos
-    if (!nombre || !email || !password || !rol) {
+    if (!nombre || !normalizedUsername || !password || !normalizedRol) {
       await connection.rollback()
       return res.status(400).json({
         success: false,
-        message: "Todos los campos son requeridos",
+        message: "Nombre, usuario, contraseña y rol son requeridos",
       })
     }
 
@@ -143,15 +147,30 @@ const createUser = async (req, res) => {
       })
     }
 
-    // Verificar si el email ya existe
-    const [existingUsers] = await connection.execute("SELECT id FROM usuarios WHERE email = ?", [email])
+    // Verificar si el username ya existe
+    const [existingByUsername] = await connection.execute("SELECT id FROM usuarios WHERE LOWER(username) = ?", [
+      normalizedUsername,
+    ])
 
-    if (existingUsers.length > 0) {
+    if (existingByUsername.length > 0) {
       await connection.rollback()
       return res.status(400).json({
         success: false,
-        message: "El email ya está registrado",
+        message: "El nombre de usuario ya está registrado",
       })
+    }
+
+    // Verificar si el email ya existe (solo si se proporcionó)
+    if (normalizedEmail) {
+      const [existingUsers] = await connection.execute("SELECT id FROM usuarios WHERE email = ?", [normalizedEmail])
+
+      if (existingUsers.length > 0) {
+        await connection.rollback()
+        return res.status(400).json({
+          success: false,
+          message: "El email ya está registrado",
+        })
+      }
     }
 
     // Encriptar contraseña
@@ -160,9 +179,9 @@ const createUser = async (req, res) => {
 
     // Crear usuario
     const [result] = await connection.execute(
-      `INSERT INTO usuarios (nombre, email, password, rol, activo, creado_en)
-       VALUES (?, ?, ?, ?, 1, NOW())`,
-      [nombre, email, hashedPassword, rol],
+      `INSERT INTO usuarios (username, nombre, email, password, rol, activo, creado_en)
+       VALUES (?, ?, ?, ?, ?, 1, NOW())`,
+      [normalizedUsername, nombre, normalizedEmail, hashedPassword, normalizedRol],
     )
 
     const userId = result.insertId
@@ -213,7 +232,7 @@ const createUser = async (req, res) => {
     // Obtener el usuario creado con sus sucursales
     const [newUser] = await connection.execute(
       `SELECT 
-        u.id, u.nombre, u.email, u.rol, u.activo, u.creado_en,
+        u.id, u.username, u.nombre, u.email, u.rol, u.activo, u.creado_en,
         GROUP_CONCAT(
           DISTINCT CONCAT(us.sucursal_id, ':', s.nombre, ':', IF(us.es_principal, '1', '0'))
           ORDER BY us.es_principal DESC, s.nombre
@@ -271,14 +290,16 @@ const updateUser = async (req, res) => {
     await connection.beginTransaction()
 
     const { id } = req.params
-    const { nombre, email, password, rol, activo, sucursales } = req.body
+    const { nombre, username, email, password, rol, activo, sucursales } = req.body
+    const normalizedEmail = email && email.toString().trim() !== "" ? email.toString().trim().toLowerCase() : null
+    const normalizedRol = typeof rol === "string" ? rol.toLowerCase() : rol
 
     // Validar campos requeridos
-    if (!nombre || !email || !rol) {
+    if (!nombre || !normalizedRol) {
       await connection.rollback()
       return res.status(400).json({
         success: false,
-        message: "Nombre, email y rol son requeridos",
+        message: "Nombre y rol son requeridos",
       })
     }
 
@@ -291,7 +312,7 @@ const updateUser = async (req, res) => {
     }
 
     // Verificar si el usuario existe
-    const [existingUsers] = await connection.execute("SELECT id FROM usuarios WHERE id = ?", [id])
+    const [existingUsers] = await connection.execute("SELECT id, username FROM usuarios WHERE id = ?", [id])
 
     if (existingUsers.length === 0) {
       await connection.rollback()
@@ -301,15 +322,39 @@ const updateUser = async (req, res) => {
       })
     }
 
-    // Verificar si el email ya existe en otro usuario
-    const [emailCheck] = await connection.execute("SELECT id FROM usuarios WHERE email = ? AND id != ?", [email, id])
+    const normalizedUsername =
+      username && username.toString().trim() !== ""
+        ? username.toString().trim().toLowerCase()
+        : existingUsers[0].username
 
-    if (emailCheck.length > 0) {
-      await connection.rollback()
-      return res.status(400).json({
-        success: false,
-        message: "El email ya está registrado por otro usuario",
-      })
+    if (normalizedUsername) {
+      const [usernameCheck] = await connection.execute(
+        "SELECT id FROM usuarios WHERE LOWER(username) = ? AND id != ?",
+        [normalizedUsername, id],
+      )
+      if (usernameCheck.length > 0) {
+        await connection.rollback()
+        return res.status(400).json({
+          success: false,
+          message: "El nombre de usuario ya está registrado por otro usuario",
+        })
+      }
+    }
+
+    // Verificar si el email ya existe en otro usuario (solo si se proporcionó)
+    if (normalizedEmail) {
+      const [emailCheck] = await connection.execute("SELECT id FROM usuarios WHERE email = ? AND id != ?", [
+        normalizedEmail,
+        id,
+      ])
+
+      if (emailCheck.length > 0) {
+        await connection.rollback()
+        return res.status(400).json({
+          success: false,
+          message: "El email ya está registrado por otro usuario",
+        })
+      }
     }
 
     // Normalizar activo a 0/1
@@ -321,16 +366,16 @@ const updateUser = async (req, res) => {
 
       await connection.execute(
         `UPDATE usuarios
-         SET nombre = ?, email = ?, password = ?, rol = ?, activo = ?, actualizado_en = NOW()
+         SET username = ?, nombre = ?, email = ?, password = ?, rol = ?, activo = ?, actualizado_en = NOW()
          WHERE id = ?`,
-        [nombre, email, hashedPassword, rol, activoValue, id],
+        [normalizedUsername, nombre, normalizedEmail, hashedPassword, normalizedRol, activoValue, id],
       )
     } else {
       await connection.execute(
         `UPDATE usuarios
-         SET nombre = ?, email = ?, rol = ?, activo = ?, actualizado_en = NOW()
+         SET username = ?, nombre = ?, email = ?, rol = ?, activo = ?, actualizado_en = NOW()
          WHERE id = ?`,
-        [nombre, email, rol, activoValue, id],
+        [normalizedUsername, nombre, normalizedEmail, normalizedRol, activoValue, id],
       )
     }
 
@@ -349,7 +394,7 @@ const updateUser = async (req, res) => {
     // Obtener el usuario actualizado con sus sucursales
     const [updatedUser] = await connection.execute(
       `SELECT 
-        u.id, u.nombre, u.email, u.rol, u.activo, u.creado_en, u.actualizado_en,
+        u.id, u.username, u.nombre, u.email, u.rol, u.activo, u.creado_en, u.actualizado_en,
         GROUP_CONCAT(
           DISTINCT CONCAT(us.sucursal_id, ':', s.nombre, ':', IF(us.es_principal, '1', '0'))
           ORDER BY us.es_principal DESC, s.nombre

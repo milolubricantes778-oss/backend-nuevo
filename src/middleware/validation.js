@@ -22,12 +22,16 @@ const handleValidationErrors = (req, res, next) => {
 }
 
 const validateLogin = [
-  body("email")
-    .isEmail()
-    .withMessage("Email inválido")
-    .normalizeEmail()
-    .isLength({ max: 100 })
-    .withMessage("Email demasiado largo"),
+  body().custom((_, { req }) => {
+    const identifier = (req.body.username || req.body.usuario || req.body.email || "").toString().trim()
+    if (!identifier) {
+      throw new Error("El usuario es requerido")
+    }
+    if (identifier.length > 100) {
+      throw new Error("Usuario demasiado largo")
+    }
+    return true
+  }),
   body("password").isLength({ min: 1 }).withMessage("La contraseña es requerida"),
   handleValidationErrors,
 ]
@@ -119,17 +123,28 @@ const validateVehiculo = [
 
 const validateUser = [
   body("nombre").trim().isLength({ min: 2, max: 100 }).withMessage("El nombre debe tener entre 2 y 100 caracteres"),
+  body("username")
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 3, max: 50 })
+    .withMessage("El usuario debe tener entre 3 y 50 caracteres")
+    .matches(/^[a-zA-Z0-9._-]+$/)
+    .withMessage("El usuario solo puede contener letras, números, puntos, guiones y guion bajo"),
   body("email")
+    .optional({ checkFalsy: true })
     .isEmail()
     .withMessage("Email inválido")
     .normalizeEmail()
     .isLength({ max: 100 })
     .withMessage("Email demasiado largo"),
   body("password")
-    .optional()
-    .isLength({ min: 6, max: 50 })
-    .withMessage("La contraseña debe tener entre 6 y 50 caracteres"),
-  body("rol").isIn(["ADMIN", "EMPLEADO"]).withMessage("El rol debe ser ADMIN o EMPLEADO"),
+    .optional({ checkFalsy: true })
+    .isLength({ min: 4, max: 50 })
+    .withMessage("La contraseña debe tener entre 4 y 50 caracteres"),
+  body("rol")
+    .customSanitizer((v) => (typeof v === "string" ? v.toUpperCase() : v))
+    .isIn(["ADMIN", "EMPLEADO"])
+    .withMessage("El rol debe ser ADMIN o EMPLEADO"),
   handleValidationErrors,
 ]
 
